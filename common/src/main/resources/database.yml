@@ -1,0 +1,9 @@
+# This file is used to configure the database connection for the consent system.
+# The consent plugin only supports MongoDB as database system.
+
+host: localhost
+port: 27017
+useSrvInsteadOfPort: false
+database: consent
+username: null
+password: null

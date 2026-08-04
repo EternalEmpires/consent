@@ -1,0 +1,49 @@
+name: Code Style Analysis
+
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+    branches: [ main, develop ]
+
+permissions:
+  checks: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  analyze:
+    name: Code Analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'corretto'
+          java-version: '21'
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build with Gradle
+        run: ./gradlew build --no-daemon
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Checkstyle
+        uses: dbelyaev/action-checkstyle@v1.22.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          checkstyle_config: '.github/config/checkstyle/checkstyle.xml'
+          checkstyle_version: '11.0.0'
+          reporter: github-pr-check
+          level: error
+
+      - name: Run PMD
+        uses: pmd/pmd-github-action@v2
+        with:
+          rulesets: '.github/config/pmd/pmd.xml'

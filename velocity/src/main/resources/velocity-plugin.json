@@ -1,0 +1,18 @@
+{
+  "id": "%id%",
+  "name": "%name%",
+  "version": "%version%",
+  "description": "A Minecraft plugin for Eternal Empires to manage and track player consent for server terms and conditions.",
+  "author": "%author%",
+  "main": "%main%",
+  "dependencies": [
+    {
+      "id": "boilerplate-velocity",
+      "optional": false
+    },
+    {
+      "id": "multilanguage-velocity",
+      "optional": false
+    }
+  ]
+}

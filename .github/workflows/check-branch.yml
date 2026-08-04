@@ -1,0 +1,27 @@
+name: Check Branch Protection
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches:
+      - main
+
+concurrency:
+  group: block-prs-to-main-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check-branch:
+    name: Check Source Branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check source branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const source = context.payload.pull_request.head.ref;
+            if (source !== "develop") {
+              core.setFailed(`You can only open Pull Requests from 'develop' into 'main'. Right now you are trying to merge: '${source}' into 'main'.`);
+            } else {
+              core.notice(`Source-Branch '${source}' is valid.`);
+            }

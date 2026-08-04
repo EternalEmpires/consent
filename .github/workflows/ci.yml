@@ -1,0 +1,151 @@
+name: CI/CD Pipeline
+
+on:
+  pull_request:
+    types: [ closed ]
+    branches: [ develop, main ]
+  push:
+    branches-ignore: [ develop, main ]
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+
+jobs:
+  build:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'corretto'
+          java-version: '21'
+
+      - name: Grant execute permission to Gradle
+        run: chmod +x gradlew
+
+      - name: Determine next version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="${{ github.event.pull_request.base.ref || github.ref_name }}"
+          if [[ "$BRANCH" == "main" ]]; then
+            PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
+            SUFFIX=""
+          else
+            PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-develop\.[0-9]+$'
+            SUFFIX="-develop"
+          fi
+          git fetch --tags --force
+          LAST_TAG=$(git tag --list --sort=-v:refname | grep -E "$PATTERN" | head -n1 || true)
+          if [[ -z "$LAST_TAG" ]]; then
+            NEW_VERSION="0.1.0${SUFFIX}${SUFFIX:+.0}"
+          else
+            BUILD_NUMBER=$(echo "$LAST_TAG" | grep -oP '(?<=\.)\d+$' || echo "0")
+            BASE=$(echo "$LAST_TAG" | sed -E "s/${SUFFIX}\.?[0-9]*$//")
+            NEW_VERSION="${BASE}${SUFFIX}.$((BUILD_NUMBER + 1))"
+          fi
+          echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build with Gradle
+        run: ./gradlew build --no-daemon
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    name: Tag, Publish & Release
+    needs: build
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'corretto'
+          java-version: '21'
+
+      - name: Grant execute permission to Gradle
+        run: chmod +x gradlew
+
+      - name: Tag release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${{ needs.build.outputs.version }}" -m "Release ${{ needs.build.outputs.version }}"
+          git push origin "${{ needs.build.outputs.version }}"
+
+      - name: Build shadow jar
+        run: ./gradlew shadowJar --no-daemon
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish API package to GitHub Packages
+        run: ./gradlew api:publish --no-daemon
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.version }}
+          prerelease: ${{ github.event.pull_request.base.ref != 'main' }}
+          files: paper/build/libs/*.jar
+
+  rollback:
+    name: Rollback on Failure
+    needs: [ build, release ]
+    if: failure() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete tag and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.build.outputs.version }}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" &>/dev/null; then
+            gh release delete "$TAG" --repo "${{ github.repository }}" --yes --cleanup-tag
+            echo "Deleted GitHub release and tag $TAG"
+          elif git ls-remote --tags origin "refs/tags/$TAG" | grep -q "$TAG"; then
+            git push origin ":refs/tags/$TAG"
+            echo "Deleted tag $TAG (no release existed)"
+          else
+            echo "Nothing to roll back for $TAG"
+          fi
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body \
+            "## ❌ CI/CD Pipeline failed — rollback executed
+          Tag \`${{ needs.build.outputs.version }}\` and any created release were deleted.
+          Please investigate, fix the issue, and re-merge."

@@ -1,0 +1,40 @@
+name: Validate Commit Messages
+
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate-commits:
+    name: Validate Commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Check conventional commit format
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATTERN='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci)(\([a-z0-9_-]+\))?!?: .+'
+          FAILED=0
+          while IFS= read -r sha; do
+            msg=$(git log -1 --format=%s "$sha")
+            if [[ ! "$msg" =~ $PATTERN ]]; then
+              echo "❌ Commit $sha does not follow Conventional Commits: \"$msg\""
+              FAILED=1
+            fi
+          done < <(git rev-list origin/${{ github.event.pull_request.base.ref }}..HEAD)
+          if [[ "$FAILED" == "1" ]]; then
+            echo "One or more commits do not follow the Conventional Commits format (e.g. 'fix: correct balance rounding')."
+            exit 1
+          fi

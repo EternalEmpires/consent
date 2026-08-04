@@ -1,0 +1,167 @@
+/*
+ * ETERNAL EMPIRES SOURCE-AVAILABLE LICENSE v1.0
+ *
+ * Copyright (c) 2026 Jonas Schnell, holder of the "Eternal Empires" trademark.
+ * All rights reserved.
+ *
+ * "Software" means the code, assets, and documentation in this repository.
+ * "Contribution" means anything You submit to this or a related Eternal
+ * Empires repository. "Official Project" means the Eternal Empires
+ * Minecraft server and anything it or its trademark holder officially
+ * operates or authorizes in writing.
+ *
+ * You may view, use, copy, and modify the Software only for private,
+ * non-commercial purposes on closed test/development systems not accessible
+ * to the public. Any other use, including public servers, commercial use,
+ * paid or ad-monetized services, or running a Minecraft server other than
+ * the Official Project, is not permitted. Commercial use is reserved
+ * exclusively for the Official Project.
+ *
+ * By submitting a Contribution, You grant the trademark holder an exclusive,
+ * worldwide, perpetual, irrevocable, transferable, and sub-licensable right
+ * to use, modify, distribute, and commercially exploit the Contribution, to
+ * the fullest extent permitted by law, and confirm You hold the rights to
+ * grant this. The Contribution becomes part of the Software and is governed
+ * by these same terms; no part of the Software may be used, extracted, or
+ * licensed on different terms merely because it originates from a
+ * Contribution rather than from the trademark holder.
+ *
+ * "Eternal Empires" and its branding remain the trademark holder's property;
+ * this license grants no right to use them beyond describing the Software's
+ * origin.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. TO THE
+ * MAXIMUM EXTENT PERMITTED BY LAW, THE TRADEMARK HOLDER AND CONTRIBUTORS
+ * ARE NOT LIABLE FOR DAMAGES ARISING FROM THE SOFTWARE, EXCEPT WHERE CAUSED
+ * BY INTENT, GROSS NEGLIGENCE, OR RESULTING IN PERSONAL INJURY.
+ *
+ * This license terminates automatically upon breach; You must then stop
+ * using the Software and destroy all copies. Governed by German law,
+ * excluding conflict-of-law rules.
+ */
+
+plugins {
+    id 'io.freefair.aspectj.post-compile-weaving' version '8.6' apply false
+}
+
+// Local dev registry + deploy receiver (see devinfra's README) - works from
+// anywhere on disk, no path configuration needed, just a fixed localhost
+// address for both resolving local dependencies and deploying built jars.
+subprojects {
+    repositories {
+        maven {
+            url 'http://localhost:8081/releases'
+            allowInsecureProtocol = true
+        }
+    }
+}
+
+tasks.register('deployLocal') {
+    group = 'eternalempires'
+    description = "Builds this repo's shaded jar(s) and pushes them to the local devinfra deploy-receiver."
+    dependsOn 'shadowJar'
+    doLast {
+        def jars = fileTree(rootDir) { include '**/build/libs/' + rootProject.name + '-*.jar' }
+        jars.each { jar ->
+            def connection = new URL("http://localhost:1504/deploy/${rootProject.name}/${jar.name}").openConnection()
+            connection.doOutput = true
+            connection.requestMethod = 'POST'
+            connection.outputStream.withStream { it << jar.bytes }
+            def code = connection.responseCode
+            def body = code == 200 ? connection.inputStream.text : connection.errorStream.text
+            println "deployLocal: HTTP ${code} - ${body}"
+        }
+    }
+}
+
+group 'net.eternalempires'
+version System.getenv('RELEASE_VERSION') ?: 'local-builds-are-prohibited'
+
+subprojects {
+    apply {
+        plugin 'java'
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+
+    repositories {
+        mavenCentral()
+
+        maven {
+            url 'https://repo.papermc.io/repository/maven-public/'
+        }
+
+        maven {
+            url 'https://jitpack.io'
+        }
+
+        maven {
+            url 'https://maven.pkg.github.com/eternalempires/aspect'
+            credentials {
+                username System.getenv("GITHUB_ACTOR")
+                password System.getenv("GITHUB_TOKEN")
+            }
+        }
+        maven {
+            url 'https://maven.pkg.github.com/eternalempires/boilerplate'
+            credentials {
+                username System.getenv("GITHUB_ACTOR")
+                password System.getenv("GITHUB_TOKEN")
+            }
+        }
+        maven {
+            url 'https://maven.pkg.github.com/eternalempires/multilanguage'
+            credentials {
+                username System.getenv("GITHUB_ACTOR")
+                password System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+}
+
+// Configure which modules should be published as api (api)
+ext.publishApiModules = [
+        ":api"
+]
+
+// Configure which modules should be built and included as release file (build)
+ext.buildReleaseFileModules = [
+        ":paper",
+        ":velocity"
+]
+
+configure(subprojects.findAll { sub -> !ext.publishApiModules.contains(sub.path) }.toList()) {
+    apply plugin: 'io.freefair.aspectj.post-compile-weaving'
+
+    afterEvaluate {
+        if (extensions.findByName("aspectj")) {
+            aspectj.version = '1.9.25.1'
+        }
+    }
+
+    dependencies {
+        implementation 'net.eternalempires:aspect-api:0.1.0-task-mvp.1'
+        aspect 'net.eternalempires:aspect-api:0.1.0-task-mvp.1'
+    }
+}
+
+tasks.register('publish') {
+    publishApiModules.forEach {
+        dependsOn it + ":publish"
+    }
+}
+
+tasks.register('shadowJar') {
+    buildReleaseFileModules.forEach {
+        dependsOn it + ":finalJar"
+    }
+}

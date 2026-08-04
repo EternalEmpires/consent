@@ -1,0 +1,87 @@
+[
+  {
+    "key": "eternalempires.message.consent.update.version",
+    "description": "Players receive a notification as soon as they update their consent version.",
+    "default": "The consent version has been updated."
+  },
+  {
+    "key": "consent.dialog.title",
+    "description": "Players receive a notification as soon as they update their consent version.",
+    "default": "Updated Legal Agreements"
+  },
+  {
+    "key": "consent.dialog.title",
+    "description": "Players receive a notification as soon as they update their consent version.",
+    "default": "Legal Agreements"
+  },
+  {
+    "key": "consent.dialog.invalid-connection",
+    "description": "Players connection is invalid because the packet could not be accepted by the server.",
+    "default": "Your connection is invalid because the packet could not be accepted by the server."
+  },
+  {
+    "key": "consent.dialog.outdated.title",
+    "description": "Players receive a notification as soon as they update their consent version.",
+    "default": "Updated Terms of Service"
+  },
+  {
+    "key": "consent.dialog.outdated.body",
+    "description": "Players receive a notification as soon as they update their consent version.",
+    "default": "We have updated our Terms of Service. Please review and accept the new terms to continue playing."
+  },
+  {
+    "key": "consent.dialog.outdated.button.accept.label",
+    "description": "Player accepts the new Terms of Service and can continue playing.",
+    "default": "Accept"
+  },
+  {
+    "key": "consent.dialog.outdated.button.accept.hint",
+    "description": "Player accepts the new Terms of Service and can continue playing.",
+    "default": "Please accept the updated Terms of Service to continue playing."
+  },
+  {
+    "key": "consent.dialog.outdated.button.reject.label",
+    "description": "Player rejects the new Terms of Service and cannot continue playing.",
+    "default": "Reject"
+  },
+  {
+    "key": "consent.dialog.outdated.button.reject.hint",
+    "description": "Player rejects the new Terms of Service and cannot continue playing.",
+    "default": "Rejecting the updated Terms of Service will prevent you from continuing to play. Are you sure you want to reject?"
+  },
+  {
+    "key": "consent.dialog.title",
+    "description": "Players titel of the dialog.",
+    "default": "Legal Agreements"
+  },
+  {
+    "key": "consent.dialog.body",
+    "description": "Players receive a notification as soon as they update their consent version.",
+    "default": "Our legal agreements. Please review and accept the agreements to continue playing."
+  },
+  {
+    "key": "consent.dialog.button.accept.label",
+    "description": "Player accepts the legal agreements and can continue playing.",
+    "default": "Accept"
+  },
+  {
+    "key": "consent.dialog.button.accept.hint",
+    "description": "Player accepts the legal agreements and can continue playing.",
+    "default": "Please accept the legal agreements to continue playing."
+  },
+  {
+    "key": "consent.dialog.button.reject.label",
+    "description": "Player rejects the legal agreements and cannot continue playing.",
+    "default": "Reject"
+  },
+  {
+    "key": "consent.dialog.button.reject.hint",
+    "description": "Player rejects the legal agreements and cannot continue playing.",
+    "default": "Reject"
+  },
+  {
+    "key": "consent.dialog.rejected.body",
+    "description": "Player receives a notification if they have rejected the legal agreements and cannot continue playing.",
+    "default": "You have rejected the legal agreements. You cannot continue playing until you accept the agreements."
+  }
+]

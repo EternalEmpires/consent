@@ -1,0 +1,19 @@
+#This configuration is used to automatically copy new plugin releases to various server repositories.
+# After each release, a pull request is opened on the specified branch in each specified server repository.
+
+# The organization-id + id's of the repositories to create the pull-requests in
+repositories:
+  - 'Farm-Blocks/minecraftserver'
+
+# The path of the folder to pull-request the updates to
+folder: 'plugins'
+
+# The branch pull-requested should be created in
+branch: 'develop'
+
+# Configure mappings for different platforms
+# <repository> -> <useModule>
+mapping:
+  default: paper
+  proxy: velocity
+  test-server-image: bootstrap

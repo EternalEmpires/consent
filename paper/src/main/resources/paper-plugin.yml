@@ -1,0 +1,15 @@
+name: '%name%'
+main: '%main%'
+version: '%version%'
+api-version: "1.21"
+author: '%author%'
+description: A Minecraft plugin for Eternal Empires to manage and track player consent for server terms and conditions.
+load: STARTUP
+dependencies:
+  server:
+    boilerplate-paper:
+      load: BEFORE
+      required: true
+    multilanguage-paper:
+      load: BEFORE
+      required: true
